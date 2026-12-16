@@ -1,0 +1,74 @@
+# 集合竞价定价算法 / Call Auction Pricing Algorithm
+
+集合竞价定价算法的核心是**最大成交量原则**：先找出能使成交量最大的价格，若存在多个候选价格，再依次用最小剩余量、市场压力方向、参考价距离等规则筛选，最终确定唯一成交价。
+
+The core of the call auction pricing algorithm is the **maximum volume principle**: first find the price that maximizes tradable volume; if multiple candidate prices exist, filter them sequentially by minimum residual volume, market pressure direction, and distance to the reference price, ultimately determining a single execution price.
+
+---
+
+## 核心步骤与规则 / Core Steps and Rules
+
+### 第一步：确定最大成交量价格 / Step 1: Determine the Maximum-Volume Price
+
+对每个候选价格，计算可成交数量：取该价格下累计买量（愿意以此价或更高价买入）与累计卖量（愿意以此价或更低价卖出）的较小值。成交量最大的价格即为首选。
+
+For each candidate price, compute the executable quantity: take the smaller of cumulative buy volume (willing to buy at this price or higher) and cumulative sell volume (willing to sell at this price or lower). The price with the maximum volume is the primary candidate.
+
+### 第二步：多价格候选时的筛选（按顺序）/ Step 2: Filtering When Multiple Candidates Tie (in order)
+
+当多个价格产生相同最大成交量时，各市场规则略有差异，但逻辑相通：
+
+When multiple prices produce the same maximum volume, rules vary slightly across markets but follow a common logic:
+
+1. **最小剩余量原则**：选未能成交数量最少的价格。
+   **Minimum residual volume**: choose the price with the fewest unexecuted shares.
+2. **市场压力原则**：若仍有多个，看剩余未成交方向。买方剩余（买单多）则取较高价，卖方剩余（卖单多）则取较低价。
+   **Market pressure**: if still tied, check the direction of the residual. If buy-side residual (more buy orders), choose the higher price; if sell-side residual (more sell orders), choose the lower price.
+3. **参考价格原则**：若仍无法唯一，取最接近参考价（如昨收价、开盘参考价）的价格。
+   **Reference price**: if still not unique, choose the price closest to the reference price (e.g., previous close, opening reference price).
+
+---
+
+## 具体市场算法示例 / Market-Specific Algorithm Examples
+
+### Bursa Malaysia（马来西亚交易所）的 TOP 算法 / Bursa Malaysia TOP Algorithm
+
+- 规则 1：成交量最大。
+  Rule 1: Maximum volume.
+- 规则 2：剩余未成交股数最少。
+  Rule 2: Minimum residual unexecuted shares.
+- 规则 3：若剩余在卖方，取最低价；否则取最接近参考价的价格。
+  Rule 3: If residual is on the sell side, choose the lowest price; otherwise choose the price closest to the reference price.
+
+### Cboe（芝加哥期权交易所）的 VMIM 价格 / Cboe VMIM Price
+
+- 成交量最大 → 未执行合约数最少 → 若有买方失衡取最高价、卖方失衡取最低价、无失衡取开盘区间中点最近价。
+  Maximum volume → fewest unexecuted contracts → if buy-side imbalance, choose highest price; if sell-side imbalance, choose lowest price; if balanced, choose the price closest to the midpoint of the opening range.
+
+### 东京证券交易所（ITAYOSE 方式）/ Tokyo Stock Exchange (ITAYOSE Method)
+
+- 满足三个条件：市价单全部成交；高于成交价的买单和低于成交价的卖单全部成交；与成交价相同的买卖双方至少一方全部成交。
+  Three conditions must be met: all market orders are executed; all buy orders above the execution price and sell orders below it are fully executed; at the execution price, at least one side (buy or sell) is fully executed.
+
+---
+
+## 算法实现要点 / Algorithm Implementation Notes
+
+从计算角度看，高效算法可归结为寻找两个价格区间的交集：
+
+From a computational perspective, an efficient algorithm reduces to finding the intersection of two price intervals:
+
+- 最后一次可成交的买卖价格区间 `[Sj, Bi]`（买价 ≥ 卖价）。
+  The last executable bid-ask price interval `[Sj, Bi]` (bid ≥ ask).
+- 第一次不可成交的买卖价格区间 `[Bi+1, Sj+1]`。
+  The first non-executable bid-ask price interval `[Bi+1, Sj+1]`.
+- 若交集唯一，即为成交价；若交集为两个相邻档位，则用最小剩余量规则选取。
+  If the intersection is unique, that is the execution price; if the intersection spans two adjacent levels, apply the minimum residual volume rule.
+
+---
+
+## 成交后的分配 / Post-Execution Allocation
+
+价格确定后，订单按**价格优先、时间优先**执行。优于成交价的买单和低于成交价的卖单全部成交；与成交价相同的订单，至少有一方全部成交，另一方可能部分成交。
+
+Once the price is determined, orders are executed by **price priority, then time priority**. Buy orders better than the execution price and sell orders below it are fully executed; for orders at the execution price, at least one side is fully executed while the other may be partially executed.
